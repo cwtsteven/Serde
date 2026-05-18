@@ -1,88 +1,88 @@
 # Swift Codable and Cangjie Serializable Comparison
 
-本文档记录 Swift 到仓颉差分测试中，Swift Codable 与仓颉 `Serializable<T>`/`DataModel` 之间需要显式处理的差异。它不是完整语言对照表，只覆盖 serde 设计会直接影响测试结果的部分。
+This document records differences between Swift Codable and Cangjie `Serializable<T>`/`DataModel` that require explicit handling during Swift-to-Cangjie differential testing. It is not a full language comparison — it only covers the parts where serde design directly affects test results.
 
 ## Core Model
 
 | Topic | Swift Codable | Cangjie Serializable/DataModel | Differential Rule |
-| --- | --- | --- | --- |
-| 核心抽象 | `Encoder` / `Decoder`，常见后端是 JSONEncoder/JSONDecoder | `Serializable<T>` 映射到格式无关 `DataModel` | 仓颉侧以 `DataModel` 为核心，JSON 仅作为输出后端 |
-| 对象表示 | keyed container | `DataModelStruct` | 对象统一比较结构，不直接比较原始 JSON 文本 |
-| 字段名 | 默认属性名，可由 `CodingKeys` 改写 | 默认属性名，后续由 `@Serde(rename)` 改写 | 翻译器需要把 `CodingKeys` 映射到 serde metadata |
-| 字段顺序 | JSON 文本顺序不应作为语义，但合成编码常较稳定 | `DataModelStruct` 按 add 顺序保存字段 | 快照可用声明顺序，结构 diff 可忽略顺序 |
+|---|---|---|---|
+| Core abstraction | `Encoder` / `Decoder`; typical backends are `JSONEncoder`/`JSONDecoder` | `Serializable<T>` maps to a format-agnostic `DataModel` | Cangjie uses `DataModel` as the core; JSON is only an output backend |
+| Object representation | Keyed container | `DataModelStruct` | Compare object structure, not raw JSON text |
+| Field names | Default is property name; can be overridden via `CodingKeys` | Default is property name; later overridable via `@Serde(rename)` | The translator must map `CodingKeys` to serde metadata |
+| Field ordering | JSON text order should not be treated as semantic, but synthesized encoding is often stable | `DataModelStruct` preserves fields in the order they were added | Snapshots can use declaration order; structural diffs can ignore ordering |
 
 ## Optional and Missing Fields
 
 | Case | Swift Side | Cangjie Side Today | Target Rule |
-| --- | --- | --- | --- |
-| value present | `String?` 解码为 `.some(value)` | `?String` 解码为 `Some(value)` | 一致 |
-| explicit null | 通常解码为 `nil` | `DataModelNull` 解码为 `None` | 一致 |
-| missing optional field | 行为取决于合成/自定义 Codable 策略，常见场景需要明确验证 | `DataModelStruct.get` 返回 `DataModelNull`，`Option.deserialize` 得到 `None` | 第一版要求字段必须出现；缺失字段报错，除非声明 default |
-| missing non-optional field | 通常报 key not found 或 decode error | `DataModelNull` 传给非 Option 反序列化后报类型错误 | 使用严格 helper，把错误分类为 missing field |
+|---|---|---|---|
+| Value present | `String?` decodes to `.some(value)` | `?String` decodes to `Some(value)` | Consistent |
+| Explicit null | Typically decodes to `nil` | `DataModelNull` decodes to `None` | Consistent |
+| Missing optional field | Behavior depends on synthesized or custom Codable strategy; common cases need explicit verification | `DataModelStruct.get` returns `DataModelNull`; `Option.deserialize` yields `None` | v1 requires the field to be present; missing field is an error unless a `default` is declared |
+| Missing non-optional field | Typically a key-not-found or decode error | Passing `DataModelNull` to a non-Option deserializer causes a type error | Use strict helpers and classify the error as `missing field` |
 
 ## Integers
 
 | Topic | Swift | Cangjie | Rule |
-| --- | --- | --- | --- |
-| signed integer width | `Int` 宽度依平台，`Int8/16/32/64` 明确 | `Int8/16/32/64` 明确，`DataModelInt` 基于 `Int64` | 翻译时优先使用明确宽度；比较层记录范围 |
-| unsigned integer | `UInt*` 可表示完整无符号范围 | 官方 `UInt64.serialize()` 转为 `Int64`，超过 `Int64.max` 有风险 | `UInt64 > Int64.max` 进入桥接或 unsupported 列表 |
-| JSON number | JSON 不区分整数宽度 | `DataModelInt` 保留为 `Int64` | 比较时使用类型上下文解释 |
+|---|---|---|---|
+| Signed integer width | `Int` width is platform-dependent; `Int8/16/32/64` are explicit | `Int8/16/32/64` are explicit; `DataModelInt` is based on `Int64` | Prefer explicit widths during translation; record range context in the comparison layer |
+| Unsigned integer | `UInt*` can represent the full unsigned range | Official `UInt64.serialize()` converts to `Int64`; values above `Int64.max` are at risk | `UInt64 > Int64.max` goes into the bridge or unsupported list |
+| JSON number | JSON doesn't distinguish integer widths | `DataModelInt` is stored as `Int64` | Use type context to interpret values during comparison |
 
 ## Floating Point
 
 | Topic | Swift | Cangjie | Rule |
-| --- | --- | --- | --- |
-| normal values | `Float`/`Double` 可经 JSON 编码，但精度受文本影响 | `Float32`/`Float64` 到 `DataModelFloat` | 需要容差比较，不能只做字符串比较 |
-| NaN/Infinity | JSONEncoder 默认不支持，需配置策略 | 需要确认 DataModel/JSON 后端行为 | 第一阶段列为特殊桥接，不走默认派生 |
-| negative zero | Swift 可区分 `-0.0` | 需确认输出是否保留 | 若测试覆盖，使用专门断言 |
+|---|---|---|---|
+| Normal values | `Float`/`Double` can be JSON-encoded, but precision is affected by text representation | `Float32`/`Float64` map to `DataModelFloat` | Use tolerance-based comparison, not string comparison |
+| NaN/Infinity | `JSONEncoder` doesn't support these by default; requires a custom strategy | Behavior with the DataModel/JSON backend needs confirmation | Treat as a special bridge case in phase 1; do not use the default derive path |
+| Negative zero | Swift can distinguish `-0.0` | Whether output preserves it needs confirmation | If covered by tests, use a dedicated assertion |
 
 ## Strings and Unicode
 
 | Topic | Swift | Cangjie | Rule |
-| --- | --- | --- | --- |
-| Unicode 内容 | `String` 是 Unicode 字符串 | `String` 可序列化为 `DataModelString` | roundtrip 应保持内容一致 |
-| escaping | JSON 后端可能选择不同转义形式 | JSON 后端可能选择不同转义形式 | 结构比较优先于 JSON 文本比较 |
-| normalization | 不自动等价 NFC/NFD | 不自动等价 NFC/NFD | 是否规范化由桥接策略决定，默认按精确字符串比较 |
+|---|---|---|---|
+| Unicode content | `String` is a Unicode string | `String` serializes to `DataModelString` | Roundtrip should preserve content exactly |
+| Escaping | JSON backend may choose different escape sequences | JSON backend may choose different escape sequences | Prefer structural comparison over JSON text comparison |
+| Normalization | NFC/NFD are not automatically equivalent | NFC/NFD are not automatically equivalent | Whether to normalize is a bridging strategy decision; default is exact string comparison |
 
 ## Containers
 
 | Topic | Swift | Cangjie | Rule |
-| --- | --- | --- | --- |
-| Array | 顺序稳定 | `Array<T>`/`ArrayList<T>` 序列化为 `DataModelSeq` | 直接按顺序比较 |
-| Dictionary string key | JSON 对象天然支持字符串 key | `HashMap<K,V>` 官方实现实际要求 key 为 `String` | 第一阶段只支持字符串 key |
-| Dictionary non-string key | Codable 可通过自定义策略或数组形式表示 | 官方 `HashMap` 不适合直接表达 | 编码为 key/value 数组或暂不支持 |
-| Set | Swift Set 无语义顺序 | `HashSet<T>` 输出顺序不应依赖 | diff 前排序或禁止直接快照文本比较 |
+|---|---|---|---|
+| Array | Order is stable | `Array<T>`/`ArrayList<T>` serialize to `DataModelSeq` | Compare element-by-element in order |
+| Dictionary with string key | Naturally supported as a JSON object | `HashMap<K,V>` official implementation effectively requires `String` keys | Phase 1 supports string keys only |
+| Dictionary with non-string key | Codable can use a custom strategy or array representation | Official `HashMap` is not well-suited for this | Encode as a key/value array or mark as unsupported |
+| Set | Swift `Set` has no semantic ordering | `HashSet<T>` output order should not be relied upon | Sort before diffing, or prohibit direct snapshot text comparison |
 
 ## Enum
 
 | Topic | Swift | Cangjie Target | Rule |
-| --- | --- | --- | --- |
-| no associated value | Codable 策略依实现而定 | `{ "tag": "caseName" }` | 不使用裸字符串作为长期协议 |
-| associated value | Swift 合成策略较复杂，可能有 keyed/unkeyed/single value | `{ "tag": "...", "payload": { ... } }` | 统一 tag/payload，翻译器负责映射 |
-| unknown case | 解码失败 | 反序列化未知 tag 失败 | 错误分类为 decode error |
+|---|---|---|---|
+| No associated value | Codable strategy depends on implementation | `{ "tag": "caseName" }` | Do not use a bare string as the long-term protocol |
+| Associated values | Swift synthesis can be complex — keyed, unkeyed, or single-value containers | `{ "tag": "...", "payload": { ... } }` | Use unified tag/payload; translator is responsible for the mapping |
+| Unknown case | Decoding fails | Deserializing an unknown tag fails | Classify as decode error |
 
 ## Classes, Structs, and Identity
 
 | Topic | Swift | Cangjie | Rule |
-| --- | --- | --- | --- |
-| struct value semantics | 值语义，可能涉及 copy-on-write | struct 值语义需按翻译结果确认 | serde 只验证最终可观测字段 |
-| class identity | 引用语义、共享引用、循环引用可能存在 | class 引用语义同样可能存在 | 自动派生不支持对象图身份和循环引用 |
-| computed/lazy fields | Codable 默认只编码存储属性或自定义字段 | 宏默认只看可见字段 | 计算属性需要测试专用快照或显式字段 |
+|---|---|---|---|
+| Struct value semantics | Value semantics; may involve copy-on-write | Struct value semantics depend on translation output | Serde only verifies the final observable fields |
+| Class identity | Reference semantics; shared references and circular references are possible | Class reference semantics can behave the same way | Auto-derive does not support object graph identity or circular references |
+| Computed/lazy fields | Codable by default only encodes stored properties or custom fields | Macro only sees visible `var` fields by default | Computed properties need test-specific snapshots or explicit field declarations |
 
 ## Bridging Decision Table
 
-| Type/Feature | First-Stage Decision |
-| --- | --- |
-| `String`, `Bool`, signed ints within range | 支持 |
-| `Float32`, `Float64` normal finite values | 支持 roundtrip，比较层保留容差策略 |
-| `UInt64 > Int64.max` | 暂列特殊桥接 |
-| Optional explicit null | 支持 |
-| Optional missing field | 默认报错 |
-| Array/List | 支持 |
-| Dictionary with `String` key | 支持 |
-| Dictionary with non-string key | 暂不默认支持 |
-| Set | 支持需规范化排序 |
-| Enum | 第二阶段支持，统一 tag/payload |
-| Protocol/interface polymorphism | 第三阶段支持，必须有白名单注册表 |
-| Date/Data/bytes | 特殊桥接 |
-| Closure/function/resource handle | 不参与自动序列化 |
+| Type/Feature | Phase 1 Decision |
+|---|---|
+| `String`, `Bool`, signed ints within range | Supported |
+| `Float32`, `Float64` normal finite values | Roundtrip supported; comparison layer retains a tolerance strategy |
+| `UInt64 > Int64.max` | Special bridge; not in default path |
+| Optional with explicit null | Supported |
+| Optional with missing field | Error by default |
+| Array/List | Supported |
+| Dictionary with `String` key | Supported |
+| Dictionary with non-string key | Not supported by default |
+| Set | Supported with normalized ordering |
+| Enum | Phase 2, with unified tag/payload format |
+| Protocol/interface polymorphism | Phase 3, requires an allowlist registry |
+| Date/Data/bytes | Special bridge |
+| Closure/function/resource handle | Not part of automatic serialization |
