@@ -1,4 +1,4 @@
-# Manual Verification
+# Serde CJ Manual Verification
 
 This document covers local build and verification for the `serde_cj` library.
 

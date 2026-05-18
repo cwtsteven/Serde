@@ -11,12 +11,12 @@ Cangjie `@Serde` macro and runtime library prototype, built on the official
 
 ## Documentation Map
 
-- `docs/manual-verification.md`: local build and test runbook for `serde_cj`.
-- `serde_cj/README.md`: Cangjie package scope and source layout.
-- `serde_cj/design_doc_draft.md`: Cangjie serde design based on official `Serializable<T>` + `DataModel`.
-- `serde_cj/implementation_plan.md`: staged Cangjie serde implementation plan and current milestone list.
-- `serde_cj/implementation_debt.md`: hardcoded protocol decisions, temporary shortcuts, and follow-up refactor notes.
-- `serde_cj/swift_cangjie_serde_comparison.md`: retained comparison notes for future bridge work.
+- `docs/serde_cj/overview.md`: package scope, source layout, and maintenance focus.
+- `docs/serde_cj/design.md`: serde design based on official `Serializable<T>` + `DataModel`.
+- `docs/serde_cj/implementation-plan.md`: staged implementation plan and current milestone list.
+- `docs/serde_cj/implementation-debt.md`: hardcoded protocol decisions, temporary shortcuts, and follow-up refactor notes.
+- `docs/serde_cj/swift-cangjie-comparison.md`: retained comparison notes for future bridge work.
+- `docs/serde_cj/manual-verification.md`: local build and test runbook for `serde_cj`.
 
 ## Current State
 

@@ -15,7 +15,7 @@
 - `scripts/test-macro.sh`：仓颉 macro/runtime 单测流。
 - `scripts/test-differential.sh`：Swift/Cangjie differential testing 流。
 - `fixtures/differential/type/`：文件驱动的 differential fixture 目录，新增用例只需维护输入与期望输出文件。
-- `implementation_debt.md`：记录当前硬编码协议、临时方案与后续改进建议。
+- `implementation-debt.md`：记录当前硬编码协议、临时方案与后续改进建议。
 
 已知约束：
 

@@ -1,4 +1,4 @@
-# serde_cj
+# Serde CJ Overview
 
 Cangjie-side executable and macro playground for the `@serde` implementation.
 
@@ -13,7 +13,7 @@ Cangjie-side executable and macro playground for the `@serde` implementation.
 When working on `serde_cj` as a standalone deliverable, keep these three items in sync:
 
 1. the library and macro/runtime implementation itself
-2. implementation-status and implementation-debt documents
+2. design, plan, and implementation-debt documents
 3. README and usage guidance for library consumers
 
 ## Source Layout
@@ -26,14 +26,14 @@ When working on `serde_cj` as a standalone deliverable, keep these three items i
 
 ## Design Docs
 
-- `design_doc_draft.md`: serde macro design, centered on official `Serializable<T>` + `DataModel`.
-- `implementation_plan.md`: staged implementation plan based on the current macro/runtime/test state.
-- `implementation_debt.md`: current hardcoded decisions, shortcuts, and follow-up refactor notes.
-- `swift_cangjie_serde_comparison.md`: Swift Codable and Cangjie Serializable/DataModel comparison notes.
+- `design.md`: serde macro design, centered on official `Serializable<T>` + `DataModel`.
+- `implementation-plan.md`: staged implementation plan based on the current macro/runtime/test state.
+- `implementation-debt.md`: current hardcoded decisions, shortcuts, and follow-up refactor notes.
+- `swift-cangjie-comparison.md`: Swift Codable and Cangjie Serializable/DataModel comparison notes.
 
 ## Related Docs
 
-- `../docs/manual-verification.md`: build and verification runbook
+- `manual-verification.md`: build and verification runbook
 
 ## Test Flows
 

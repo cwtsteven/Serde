@@ -1,4 +1,4 @@
-# Serde Macro Design Draft
+# Serde Macro Design
 
 ## Summary
 
