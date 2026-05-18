@@ -1,0 +1,23 @@
+[package]
+name = "serde_cj"
+cjc-version = "1.1.0"
+version = "0.1.0"
+description = "Cangjie serde for differential testing MVP"
+output-type = "executable"
+
+[dependencies]
+
+[target.aarch64-apple-darwin.bin-dependencies]
+  path-option = ["/Users/gloria/huawei/cangjie/darwin_aarch64_cjnative/static/stdx"]
+
+# Env vars applied only when running via `cjpm run`.
+# Direct `./target/release/bin/main` still needs these exported in the shell.
+[profile.run.env]
+DYLD_LIBRARY_PATH = { value = "/Users/gloria/huawei/cangjie/runtime/lib/darwin_aarch64_cjnative:/Users/gloria/huawei/cangjie/lib/darwin_aarch64_cjnative", splice-type = "prepend" }
+SDKROOT = { value = "/Library/Developer/CommandLineTools/SDKs/MacOSX13.3.sdk", splice-type = "absent" }
+
+# Toggle macro-expansion debug output. Enable with: `cjpm build --debugmacro`.
+# cjc dumps the expanded source for each annotated decl alongside compile output.
+[profile.customized-option]
+debugmacro = "--debug-macro"
+
