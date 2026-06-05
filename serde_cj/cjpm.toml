@@ -1,26 +1,17 @@
 [package]
-name = "serde_cj"
-cjc-version = "1.1.0"
-version = "0.1.0"
-description = "Cangjie serde for differential testing MVP"
-output-type = "executable"
+  cjc-version = "1.1.0"
+  name = "serde_cj"
+  description = "Cangjie @Serde derive macro + serde runtime built on stdx.serialization"
+  version = "0.1.0"
+  output-type = "static"
 
 [dependencies]
 
-# Replace the paths below with your local Cangjie installation root.
-# Typically $CANGJIE_HOME/darwin_aarch64_cjnative/static/stdx
+# Prebuilt stdx must match the cjc version (cjc 1.1.0 -> stdx 1.1.0.1).
+# Replace the path below with your local `.../static/stdx`.
 [target.aarch64-apple-darwin.bin-dependencies]
-  path-option = ["/Users/gloria/huawei/cangjie/darwin_aarch64_cjnative/static/stdx"]
+  path-option = ["/Users/s00915696/cangjie_sdk/stdx_prebuilt/cangjie-stdx-mac-aarch64-1.1.0.1/static/stdx"]
 
-# Env vars applied only when running via `cjpm run`.
-# Direct `./target/release/bin/main` still needs these exported in the shell.
-# Replace the paths below with your local Cangjie installation root ($CANGJIE_HOME).
-[profile.run.env]
-DYLD_LIBRARY_PATH = { value = "/Users/gloria/huawei/cangjie/runtime/lib/darwin_aarch64_cjnative:/Users/gloria/huawei/cangjie/lib/darwin_aarch64_cjnative", splice-type = "prepend" }
-SDKROOT = { value = "/Library/Developer/CommandLineTools/SDKs/MacOSX13.3.sdk", splice-type = "absent" }
-
-# Toggle macro-expansion debug output. Enable with: `cjpm build --debugmacro`.
-# cjc dumps the expanded source for each annotated decl alongside compile output.
+# Toggle macro-expansion debug output: `cjpm build --debugmacro`.
 [profile.customized-option]
-debugmacro = "--debug-macro"
-
+  debugmacro = "--debug-macro"

@@ -28,10 +28,10 @@ public struct TestSize {
 @Test
 public func roundtrip_minimal(): Unit {
     let p = TestPoint(x: 3, y: 4)
-    let s = toJsonString(p)
+    let s = p.serialize().toJson().toString()
     @Expect(s, "{\"x\":3,\"y\":4}")
 
-    let back = fromJsonString<TestPoint>(s)
+    let back = TestPoint.deserialize(DataModel.fromJson(JsonValue.fromStr(s)))
     @Expect(back.x, 3)
     @Expect(back.y, 4)
 }
@@ -39,16 +39,16 @@ public func roundtrip_minimal(): Unit {
 @Test
 public func struct_roundtrip_minimal(): Unit {
     let size = TestSize(width: 8, height: 13)
-    let s = toJsonString(size)
+    let s = size.serialize().toJson().toString()
     @Expect(s, "{\"width\":8,\"height\":13}")
 
-    let back = fromJsonString<TestSize>(s)
+    let back = TestSize.deserialize(DataModel.fromJson(JsonValue.fromStr(s)))
     @Expect(back.width, 8)
     @Expect(back.height, 13)
 }
 
 @Test
-public func to_data_model_matches_direct_serialize(): Unit {
+public func serialize_is_stable(): Unit {
     let p = TestPoint(x: 9, y: 2)
-    @Expect(toDataModel(p).toJson().toString(), p.serialize().toJson().toString())
+    @Expect(p.serialize().toJson().toString(), "{\"x\":9,\"y\":2}")
 }

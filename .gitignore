@@ -1,14 +1,12 @@
 # Cangjie build output
-serde_cj/target/
-serde_cj/text.txt
-serde_cj/cjpm.lock
+target/
+**/target/
+**/cjpm.lock
 
 # cjc --debug-macro expansion dumps
 *.cj.macrocall
 
-# Swift build output
-serde_swift/.build/
-serde_swift/Package.resolved
-
 # macOS metadata
 .DS_Store
+
+.cursorrules

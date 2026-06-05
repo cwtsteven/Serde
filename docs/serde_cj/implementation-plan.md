@@ -4,24 +4,21 @@
 
 The Cangjie-side project has a working first version:
 
-- `src/macros/serde_macro.cj`: `@Serde` works on `class` and `struct`, automatically adds `Serializable<T>`, and generates `serialize()` and `deserialize(dm: DataModel)`.
-- `src/runtime/helpers.cj`: strict field-read helpers; `deserializeValue<T>(...)` uses `getRequired(...)` by default so missing fields are never silently swallowed.
-- `src/runtime/reexport.cj`: re-exports the official `serialization.*` and `json.*` via `public import`, so most `@Serde` call sites only need `import serde_cj.runtime.*`.
-- `src/user_profile.cj`: `UserProfile` fixture already derived via `@Serde`.
-- `src/main.cj`: `type`, `global`, and `fn` CLI envelopes for the differential harness.
-- `src/tests/`: basic roundtrip, scalar, nested object, Option, `struct`, and container tests.
-- `src/tests/container_test.cj`: covers `Array`, `ArrayList<T>`, `HashSet<T>`, and `HashMap<String, V>` happy-path roundtrips, plus the failure boundary for non-string-key `HashMap`.
-- `src/tests/enum_test.cj`: covers no-payload enum, payload enum, same-name constructors with different arities, and generic enum roundtrips.
-- `scripts/test-macro.sh`: Cangjie macro/runtime unit test runner.
-- `scripts/test-differential.sh`: Swift/Cangjie differential testing runner.
-- `fixtures/differential/type/`: file-driven differential fixture directory; adding a new case only requires adding input and expected-output files.
+- `src/macros/serde_macro.cj`: `@Serde` works on `class`, `struct`, and `enum`, automatically adds `Serializable<T>`, and generates `serialize()` and `deserialize(dm: DataModel)`. The generated bodies are fully self-contained — they use concrete `value.serialize()` / `Type.deserialize(...)` calls plus inline stdx field access (`DataModelStruct.get` + a `match` cast), so there is no runtime support layer.
+- `src/runtime/reexport.cj`: re-exports the official `serialization.*` and `json.*` via `public import`, so most `@Serde` call sites only need `import serde_cj.runtime.*`. This is the entire contents of `serde_cj.runtime` — the library ships no helper functions.
+- `examples/src/user_profile.cj`: `UserProfile` fixture derived via `@Serde`.
+- `examples/src/main.cj`: `type`, `global`, and `fn` CLI envelopes for the differential harness.
+- `serde_cj/src/tests/`: basic roundtrip, scalar, nested object, Option, `struct`, and container tests.
+- `serde_cj/src/tests/container_test.cj`: covers `Array`, `ArrayList<T>`, `HashSet<T>`, and `HashMap<String, V>` happy-path roundtrips, plus the failure boundary for non-string-key `HashMap`.
+- `serde_cj/src/tests/enum_test.cj`: covers no-payload enum, payload enum, same-name constructors with different arities, and generic enum roundtrips.
+- Test flow: from the repo root, `cjpm build` then `cjpm test` (see `manual-verification.md` for the required env).
 - `implementation-debt.md`: tracks hardcoded decisions, temporary shortcuts, and follow-up items.
 
 Known constraints:
 
 - Deserialization depends on a named-parameter constructor whose parameter names match the serialized fields.
 - Fields must have explicit type annotations; fields without types are currently skipped.
-- Missing fields are always treated as errors; error classification already lands in `decode_error`.
+- A missing required (non-optional) field is a decode error; a missing optional (`?T`) field decodes to `None`. Required-field errors classify as `decode_error`.
 - `HashMap` serialization requires `String` keys per the official implementation.
 - `UInt64` overflow, high-precision `Float64`, and special floating-point values still need a bridging strategy.
 - Enums must be exhaustive; non-exhaustive enums with `...` are not yet supported.
@@ -33,7 +30,7 @@ As of the current state:
 
 - Milestone 0 is essentially done: design docs, the Swift/Cangjie comparison doc, the README index, and the test-flow description are all committed.
 - Milestone 1 core loop is done: `class`/`struct` auto-derive, field ordering, basic roundtrip, and nested object scenarios are all tested.
-- Milestone 3 first-stage goal is done: a missing optional field no longer silently maps to `None` — it now goes through the `decode_error` failure path.
+- Milestone 3 has been revised: field reads now go through the stdx `DataModelStruct.get` accessor inline (no strict helper). A missing required field is a `decode_error`; a missing optional field decodes to `None` (conventional serde behavior). See the Milestone 3 section for the updated contract.
 - Differential harness is initially in place: Swift and Cangjie CLI output can be automatically compared using fixtures.
 - Milestone 4 first-round container coverage is done: `Array`, `ArrayList<T>`, `HashSet<T>`, and `HashMap<String, V>` all have macro-derived regression tests; the `HashMap<Int64, V>` failure boundary is locked.
 - Milestone 6 first-round minimal loop is done: generic `class`/`enum` support basic derivation; `Box<T>`, `Pair<T, U>`, `Maybe<T>`, and similar cases have regression tests.
@@ -126,7 +123,7 @@ Goal: lock in the first-version protocol before implementation starts reverting 
   - Field names default to the property name.
   - Field order defaults to declaration order.
   - `None` encodes explicitly as `null`.
-  - Missing fields are errors by default; a `default` annotation may relax this later.
+  - A missing required field is an error; a missing optional (`?T`) field decodes to `None`. A future `default` annotation may relax required fields.
   - JSON is a convenience output, not the core protocol.
 
 ### Acceptance Criteria
@@ -170,9 +167,16 @@ Goal: keep `DataModel` as the core, while exposing ergonomic entry points for th
 
 Note: not first priority; refine error paths and CLI experience after core derivation is stable.
 
+**Status update**: the previously added `toJsonString` / `fromJsonString` / `toDataModel`
+convenience wrappers were **removed**. They were thin one-liners over the stdx API
+(`value.serialize().toJson().toString()` and
+`Type.deserialize(DataModel.fromJson(JsonValue.fromStr(s)))`), and keeping the
+library's public surface to just the `@Serde` macro was preferred. Call sites use the
+stdx API directly. The tasks below are retained for historical context.
+
 ### Tasks
 
-- Add convenience functions to `src/runtime/`:
+- ~~Add convenience functions to `src/runtime/`:~~ (removed — use the stdx API directly)
   - `toJsonString<T>(value: T): String where T <: Serializable<T>`
   - `fromJsonString<T>(text: String): T where T <: Serializable<T>`
   - `toDataModel<T>(value: T): DataModel`
@@ -193,25 +197,33 @@ Note: not first priority; refine error paths and CLI experience after core deriv
 
 ## Milestone 3: Missing Field and Optional Semantics
 
-Goal: align with differential testing requirements — prevent missing fields from being silently swallowed by `Option<T>`.
+Goal: define clear, conventional decode behavior for missing and null fields.
 
-### Tasks
+**Revised contract**: field reads use the stdx `DataModelStruct.get(key)` accessor
+inline (no strict helper). Because `get` returns `DataModelNull` for an absent key —
+and after JSON parsing an absent key is indistinguishable from a present `null` — the
+decode result is driven by the field type, not a presence scan.
 
-- Add a strict field-read helper, e.g. `getRequired(dms, key)`.
-- Macro-generated `deserialize` defaults to strict reads.
+### Behavior
+
 - `?T` field strategy:
   - Field present, value is `null` → `None`.
   - Field present, value is non-null → `Some(T)`.
-  - Field absent → error by default.
-- A future `@Serde(default)` annotation may map a missing field to a default value or `None`.
-- Update the existing `missing_optional_field_silently_becomes_none` test to record the current behavior, then flip it to expect an error.
+  - Field absent → `None` (conventional serde; the concrete `Option<T>.deserialize`
+    maps `DataModelNull` to `None`).
+- Required (non-optional) field absent → decode error, because the concrete
+  `Type.deserialize(DataModelNull)` rejects it.
+- A future `@Serde(default)` annotation may map a missing required field to a default value.
+- Note: enforcing "a missing optional must throw" would require a `getFields()`
+  presence scan (i.e. a helper); this was intentionally dropped in favor of the
+  helper-free, stdx-idiomatic design.
 
 ### Tests
 
 - Optional field with explicit `null` roundtrip.
-- Missing optional field is an error.
-- Missing non-optional field is an error.
-- Once `default` is introduced, a missing field recovers using the default value.
+- Missing optional field decodes to `None` (`missing_optional_field_becomes_none`).
+- Missing required field is an error (`missing_required_field_throws`).
+- Once `default` is introduced, a missing required field recovers using the default value.
 
 ## Milestone 4: Container Coverage
 
@@ -409,11 +421,10 @@ Goal: make the Cangjie-side serde a stable execution interface for Swift/Cangjie
 
 ## Immediate Next Tasks
 
-- Done: wrapped `DataModelStruct.get` missing-field behavior in a strict helper.
 - Done: added `struct` tests to confirm current macro behavior.
-- Done: converted the `Option` missing-field test from "recording a divergence" to a planned fix test.
 - Done: added README doc index.
 - Done: completed the first round of container regression tests and locked the `HashMap<Int64, V>` failure boundary.
-- Next: provide `toJsonString<T>` / `fromJsonString<T>` / `toDataModel<T>` in `src/runtime/` to converge CLI and test helpers onto a single convenience API.
+- Done: removed all runtime helpers (`getRequired`/`hasField`/`expectStruct` and the `toJsonString`/`fromJsonString`/`toDataModel` wrappers); generated code now uses concrete `serialize`/`deserialize` plus inline stdx `DataModelStruct.get`. Verified under both static and dynamic `stdx` linkage.
+- Done: settled Option semantics — missing optional decodes to `None`, missing required is a decode error.
 - Next: replace string-matching CLI error classification with a stable shape/missing/unsupported layering.
 - Next: investigate field-level annotations or a metadata channel and decide how `rename` / `skip` / `default` will land.

@@ -67,8 +67,23 @@ public class OptionTests {
     }
 
     @TestCase
-    func missing_optional_field_throws(): Unit {
+    func missing_optional_field_becomes_none(): Unit {
+        // An absent optional field reads back as DataModelNull (stdx
+        // DataModelStruct.get) and decodes to None, matching conventional serde.
         let s = "{\"id\":42}"
+        let back = WithOptString.deserialize(DataModel.fromJson(JsonValue.fromStr(s)))
+        @Expect(back.id, 42)
+        match (back.note) {
+            case Some(_) => @Fail("expected None for missing optional")
+            case None => ()
+        }
+    }
+
+    @TestCase
+    func missing_required_field_throws(): Unit {
+        // A missing non-optional field still fails: get() yields DataModelNull
+        // and Int64.deserialize rejects it.
+        let s = "{\"note\":\"hi\"}"
         var didThrow = false
         try {
             WithOptString.deserialize(DataModel.fromJson(JsonValue.fromStr(s)))

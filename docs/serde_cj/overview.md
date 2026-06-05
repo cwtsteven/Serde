@@ -1,12 +1,12 @@
 # Serde CJ Overview
 
-Cangjie-side executable and macro playground for the `@serde` implementation.
+Cangjie `@Serde` macro + runtime library, with a separate example executable.
 
 ## Scope
 
 - derive or hand-implement `Serializable<T>` behavior
-- expose executable entrypoints for local verification and future bridge work
 - host tests for serialization and deserialization semantics
+- ship a separate `examples/` executable for local verification and bridge work
 
 ## Current Maintenance Focus
 
@@ -18,11 +18,11 @@ When working on `serde_cj` as a standalone deliverable, keep these three items i
 
 ## Source Layout
 
-- `src/main.cj`: CLI entry and dispatch
-- `src/macros/`: macro implementation work
-- `src/runtime/`: runtime helpers shared by generated code
-- `src/tests/`: behavior-focused tests
-- `src/default_profile.cj`, `src/display_name.cj`, `src/user_profile.cj`: current fixtures
+- `serde_cj/src/macros/`: the `@Serde` macro (`serde_cj.macros`)
+- `serde_cj/src/runtime/`: stdx serialization/JSON re-exports only (`serde_cj.runtime`); no support functions
+- `serde_cj/src/tests/`: behavior-focused tests (`serde_cj.tests`)
+- `examples/src/main.cj`: CLI entry and dispatch
+- `examples/src/user_profile.cj`, `default_profile.cj`, `display_name.cj`: sample fixtures
 
 ## Design Docs
 
@@ -37,4 +37,5 @@ When working on `serde_cj` as a standalone deliverable, keep these three items i
 
 ## Test Flows
 
-- `../scripts/test-macro.sh`: build and run Cangjie macro/runtime unit tests. This is the primary test flow for `serde_cj` work.
+- From the repo root, `cjpm build` then `cjpm test` (after exporting the env in
+  `manual-verification.md`). This is the primary test flow for `serde_cj` work.
