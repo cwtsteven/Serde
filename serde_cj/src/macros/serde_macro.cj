@@ -141,6 +141,34 @@ func sameType(lhs: TypeNode, rhs: TypeNode): Bool {
     return "${lhs.toTokens()}" == "${rhs.toTokens()}"
 }
 
+// Returns a token form of `typeNode` suitable for a `Type.deserialize(...)`
+// static call. A leading `?` (optional sugar) does not parse as
+// `?T.deserialize`, so rewrite each leading `?` into an `Option<...>` wrapper
+// (e.g. `?String` -> `Option<String>`, `??T` -> `Option<Option<T>>`). Inner
+// `?` (e.g. `Array<?String>`) is left untouched and parses fine.
+func staticDispatchType(typeNode: TypeNode): Tokens {
+    let toks = typeNode.toTokens()
+    var quests = 0
+    let rest = Tokens()
+    var started = false
+    for (t in toks) {
+        if (!started && t.kind == QUEST) {
+            quests++
+        } else {
+            started = true
+            rest.append(t)
+        }
+    }
+    if (quests == 0) {
+        return toks
+    }
+    var result = rest
+    for (_ in 0..quests) {
+        result = quote(Option<$result>)
+    }
+    return result
+}
+
 func matchesFieldCtorSignature(params: ArrayList<FuncParam>, fields: ArrayList<FieldInfo>): Bool {
     if (params.size != fields.size) {
         return false
@@ -226,10 +254,9 @@ func enumPattern(constructor: Constructor, prefix: String): Tokens {
 func enumPayloadStructExpr(constructor: Constructor, prefix: String): Tokens {
     var chain = quote(DataModelStruct())
     for (i in 0..constructor.typeArguments.size) {
-        let argType = constructor.typeArguments[i]
         let key = Token(STRING_LITERAL, "_${i}")
         let varName = Token(IDENTIFIER, "${prefix}${i}")
-        chain = quote($chain.add(field<$argType>($key, $varName)))
+        chain = quote($chain.add(Field($key, $varName.serialize())))
     }
     return chain
 }
@@ -237,12 +264,12 @@ func enumPayloadStructExpr(constructor: Constructor, prefix: String): Tokens {
 func enumDeserializeArgs(constructor: Constructor, payloadVar: Token): Tokens {
     let args = Tokens()
     for (i in 0..constructor.typeArguments.size) {
-        let argType = constructor.typeArguments[i]
+        let staticType = staticDispatchType(constructor.typeArguments[i])
         let key = Token(STRING_LITERAL, "_${i}")
         if (i > 0) {
             args.append(Token(COMMA, ","))
         }
-        args.append(quote(deserializeValue<$argType>($payloadVar, $key)))
+        args.append(quote($staticType.deserialize($payloadVar.get($key))))
     }
     return args
 }
@@ -254,7 +281,7 @@ func generateEnumSerialize(constructors: ArrayList<Constructor>): Tokens {
         if (constructor.typeArguments.isEmpty()) {
             branches.append(quote(
                 case $(constructor.identifier) =>
-                    return DataModelStruct().add(field<String>("tag", $tag))
+                    return DataModelStruct().add(Field("tag", $tag.serialize()))
             ))
         } else {
             let pattern = enumPattern(constructor, "v")
@@ -263,7 +290,7 @@ func generateEnumSerialize(constructors: ArrayList<Constructor>): Tokens {
                 case $pattern =>
                     let payload = $payload
                     return DataModelStruct()
-                        .add(field<String>("tag", $tag))
+                        .add(Field("tag", $tag.serialize()))
                         .add(Field("payload", payload))
             ))
         }
@@ -284,69 +311,62 @@ func generateEnumTagCheck(
     sameNameConstructors: ArrayList<Constructor>
 ): Tokens {
     let payloadVar = Token(IDENTIFIER, "payload")
-    let payloadData = Token(IDENTIFIER, "payloadData")
-    let payloadContext = Token(STRING_LITERAL, "payload for ${constructorName}")
+    let payloadContext = Token(STRING_LITERAL, "expected DataModelStruct payload for ${constructorName}")
     let shapeMismatch = Token(STRING_LITERAL, "payload shape mismatch for ${typeRefTokens}.${constructorName}")
     let missingPayload = Token(STRING_LITERAL, "missing payload for ${typeRefTokens}.${constructorName}")
     let ctorId = Token(IDENTIFIER, constructorName)
 
+    // A missing/absent "payload" key reads back as DataModelNull (stdx
+    // DataModelStruct.get), so the absent/struct/other cases collapse into a
+    // single inline match -- no runtime helpers required.
     if (sameNameConstructors.size == 1 && sameNameConstructors[0].typeArguments.isEmpty()) {
         return quote(
-            if (!hasField(dms, "payload")) {
-                return $typeRefTokens.$ctorId
+            match (dms.get("payload")) {
+                case _: DataModelNull => return $typeRefTokens.$ctorId
+                case $payloadVar: DataModelStruct =>
+                    if ($payloadVar.getFields().isEmpty()) {
+                        return $typeRefTokens.$ctorId
+                    }
+                    throw Exception($shapeMismatch)
+                case _ => throw DataModelException($payloadContext)
             }
-            let $payloadData = getRequired(dms, "payload")
-            let $payloadVar = expectStruct($payloadData, $payloadContext)
-            if ($payloadVar.getFields().isEmpty()) {
-                return $typeRefTokens.$ctorId
-            }
-            throw Exception($shapeMismatch)
         )
     }
 
-    let checks = Tokens()
+    var missingBranch = quote(throw Exception($missingPayload))
     if (sameNameConstructors.iterator().any { it => it.typeArguments.isEmpty() }) {
-        checks.append(quote(
-            if (!hasField(dms, "payload")) {
-                return $typeRefTokens.$ctorId
-            }
-        ))
-    } else {
-        checks.append(quote(
-            if (!hasField(dms, "payload")) {
-                throw Exception($missingPayload)
-            }
-        ))
+        missingBranch = quote(return $typeRefTokens.$ctorId)
     }
 
-    checks.append(quote(
-        let $payloadData = getRequired(dms, "payload")
-        let $payloadVar = expectStruct($payloadData, $payloadContext)
-    ))
-
+    let arityChecks = Tokens()
     for (constructor in sameNameConstructors) {
         let arity = Token(INTEGER_LITERAL, constructor.typeArguments.size.toString())
-        let ctorId = constructor.identifier
+        let cid = constructor.identifier
         if (constructor.typeArguments.isEmpty()) {
-            checks.append(quote(
+            arityChecks.append(quote(
                 if ($payloadVar.getFields().size == $arity) {
-                    return $typeRefTokens.$ctorId
+                    return $typeRefTokens.$cid
                 }
             ))
         } else {
             let args = enumDeserializeArgs(constructor, payloadVar)
-            checks.append(quote(
+            arityChecks.append(quote(
                 if ($payloadVar.getFields().size == $arity) {
-                    return $typeRefTokens.$ctorId($args)
+                    return $typeRefTokens.$cid($args)
                 }
             ))
         }
     }
 
-    checks.append(quote(
-        throw Exception($shapeMismatch)
-    ))
-    return checks
+    return quote(
+        match (dms.get("payload")) {
+            case _: DataModelNull => $missingBranch
+            case $payloadVar: DataModelStruct =>
+                $arityChecks
+                throw Exception($shapeMismatch)
+            case _ => throw DataModelException($payloadContext)
+        }
+    )
 }
 
 func generateEnumDeserialize(typeRefTokens: Tokens, constructors: ArrayList<Constructor>): Tokens {
@@ -379,8 +399,11 @@ func generateEnumDeserialize(typeRefTokens: Tokens, constructors: ArrayList<Cons
 
     return quote(
         public static func deserialize(dm: DataModel): $typeRefTokens {
-            let dms = expectStruct(dm, "enum")
-            let tag = String.deserialize(getRequired(dms, "tag"))
+            let dms = match (dm) {
+                case ds: DataModelStruct => ds
+                case _ => throw DataModelException("expected DataModelStruct for enum")
+            }
+            let tag = String.deserialize(dms.get("tag"))
             $checks
             throw Exception($unknownTag + tag)
         }
@@ -422,9 +445,13 @@ func generateSerialize(fields: ArrayList<FieldInfo>): Tokens {
     var chain = quote(DataModelStruct())
     for (f in fields) {
         let fname = f.nameToken
-        let ftype = f.typeNode
         let key = Token(STRING_LITERAL, f.name)
-        chain = quote($chain.add(field<$ftype>($key, $fname)))
+        // Direct `value.serialize()` instead of the generic `field<T>(...)`:
+        // routing a generic-container value through `field<T>` triggers a
+        // runtime witness-table lookup (`Serializable<Array<...>>`) that aborts
+        // (`funcTable is nullptr`) when stdx is dynamically linked. A concrete
+        // method call is resolved statically and avoids the dispatch.
+        chain = quote($chain.add(Field($key, $fname.serialize())))
     }
     return quote(
         public func serialize(): DataModel {
@@ -437,19 +464,24 @@ func generateDeserialize(typeRefTokens: Tokens, fields: ArrayList<FieldInfo>): T
     let ctorArgs = Tokens()
     for (i in 0..fields.size) {
         let f = fields[i]
-        let ftype = f.typeNode
+        let staticType = staticDispatchType(f.typeNode)
         let key = Token(STRING_LITERAL, f.name)
         if (i > 0) {
             ctorArgs.append(Token(COMMA, ","))
         }
         let namedArg = Token(IDENTIFIER, f.name)
-        ctorArgs.append(quote($namedArg: deserializeValue<$ftype>(dms, $key)))
+        // Read the field via stdx `DataModelStruct.get` and decode it with a
+        // concrete `Type.deserialize(...)` (resolved statically, so it avoids the
+        // generic-witness dispatch that aborts on dynamically-linked containers).
+        // A missing required field reads back as DataModelNull and the concrete
+        // deserialize rejects it; a missing optional field decodes to None.
+        ctorArgs.append(quote($namedArg: $staticType.deserialize(dms.get($key))))
     }
     return quote(
         public static func deserialize(dm: DataModel): $typeRefTokens {
             let dms = match (dm) {
                 case ds: DataModelStruct => ds
-                case _ => throw Exception("expected DataModelStruct")
+                case _ => throw DataModelException("expected DataModelStruct")
             }
             return $typeRefTokens($ctorArgs)
         }

@@ -1,6 +1,5 @@
-package serde_cj
+package examples
 
-import serde_cj.runtime.*
 import std.env.*
 import stdx.serialization.serialization.*
 import stdx.encoding.json.*
@@ -43,15 +42,15 @@ func classifyError(msg: String): String {
 func runType(typeName: String, jsonIn: String): JsonValue {
     match (typeName) {
         case "UserProfile" =>
-            let profile = fromJsonString<UserProfile>(jsonIn)
-            return toDataModel(profile).toJson()
+            let profile = UserProfile.deserialize(DataModel.fromJson(JsonValue.fromStr(jsonIn)))
+            return profile.serialize().toJson()
         case _ => throw Exception("unknown type: ${typeName}")
     }
 }
 
 func runGlobal(name: String): JsonValue {
     match (name) {
-        case "defaultProfile" => return toDataModel(defaultProfile).toJson()
+        case "defaultProfile" => return defaultProfile.serialize().toJson()
         case _ => throw Exception("unknown global: ${name}")
     }
 }
@@ -59,7 +58,7 @@ func runGlobal(name: String): JsonValue {
 func runFn(name: String, jsonIn: String): JsonValue {
     match (name) {
         case "displayName" =>
-            let profile = fromJsonString<UserProfile>(jsonIn)
+            let profile = UserProfile.deserialize(DataModel.fromJson(JsonValue.fromStr(jsonIn)))
             return JsonString(displayName(p: profile))
         case _ => throw Exception("unknown fn: ${name}")
     }
@@ -71,9 +70,9 @@ main(): Int64 {
     let argv = getCommandLine()
     if (argv.size < 2) {
         eprintln("Usage:")
-        eprintln("  serde_cj type   <typeName>   <jsonInput>")
-        eprintln("  serde_cj global <globalName>")
-        eprintln("  serde_cj fn     <fnName>     <jsonInput>")
+        eprintln("  examples type   <typeName>   <jsonInput>")
+        eprintln("  examples global <globalName>")
+        eprintln("  examples fn     <fnName>     <jsonInput>")
         return 2
     }
     let kind = argv[1]

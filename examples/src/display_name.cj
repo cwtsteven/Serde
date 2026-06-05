@@ -1,4 +1,4 @@
-package serde_cj
+package examples
 
 // fn-001 fragment: corresponds to Swift `func displayName(for p: UserProfile = defaultProfile) -> String`
 public func displayName(p!: UserProfile = defaultProfile): String {

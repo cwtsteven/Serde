@@ -17,8 +17,8 @@ This document records differences between Swift Codable and Cangjie `Serializabl
 |---|---|---|---|
 | Value present | `String?` decodes to `.some(value)` | `?String` decodes to `Some(value)` | Consistent |
 | Explicit null | Typically decodes to `nil` | `DataModelNull` decodes to `None` | Consistent |
-| Missing optional field | Behavior depends on synthesized or custom Codable strategy; common cases need explicit verification | `DataModelStruct.get` returns `DataModelNull`; `Option.deserialize` yields `None` | v1 requires the field to be present; missing field is an error unless a `default` is declared |
-| Missing non-optional field | Typically a key-not-found or decode error | Passing `DataModelNull` to a non-Option deserializer causes a type error | Use strict helpers and classify the error as `missing field` |
+| Missing optional field | Behavior depends on synthesized or custom Codable strategy; common cases need explicit verification | `DataModelStruct.get` returns `DataModelNull`; `Option.deserialize` yields `None` | Missing optional field decodes to `None` (conventional serde) |
+| Missing non-optional field | Typically a key-not-found or decode error | Passing `DataModelNull` to a non-Option deserializer causes a type error | A missing required field is a decode error (no helper needed; the concrete deserializer rejects `DataModelNull`) |
 
 ## Integers
 
@@ -76,8 +76,8 @@ This document records differences between Swift Codable and Cangjie `Serializabl
 | `String`, `Bool`, signed ints within range | Supported |
 | `Float32`, `Float64` normal finite values | Roundtrip supported; comparison layer retains a tolerance strategy |
 | `UInt64 > Int64.max` | Special bridge; not in default path |
-| Optional with explicit null | Supported |
-| Optional with missing field | Error by default |
+| Optional with explicit null | Supported (decodes to `None`) |
+| Optional with missing field | Decodes to `None` |
 | Array/List | Supported |
 | Dictionary with `String` key | Supported |
 | Dictionary with non-string key | Not supported by default |

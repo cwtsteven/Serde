@@ -1,4 +1,4 @@
-package serde_cj
+package examples
 
 import serde_cj.macros.*
 import serde_cj.runtime.*

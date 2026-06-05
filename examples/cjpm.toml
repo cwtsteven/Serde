@@ -1,0 +1,19 @@
+[package]
+  cjc-version = "1.1.0"
+  name = "examples"
+  description = "Example CLI + sample types exercising serde_cj (differential harness)"
+  version = "0.1.0"
+  output-type = "executable"
+
+[dependencies]
+  serde_cj = { path = "../serde_cj" }
+
+# stdx is needed directly here too (main.cj imports stdx json/serialization).
+# Replace the path below with your local `.../static/stdx`.
+[target.aarch64-apple-darwin.bin-dependencies]
+  path-option = ["/Users/s00915696/cangjie_sdk/stdx_prebuilt/cangjie-stdx-mac-aarch64-1.1.0.1/static/stdx"]
+
+# Env applied by `cjpm run`. Replace with your local Cangjie + stdx paths.
+[profile.run.env]
+  DYLD_LIBRARY_PATH = { value = "/usr/local/cangjie-sdk/runtime/lib/darwin_aarch64_cjnative:/usr/local/cangjie-sdk/lib/darwin_aarch64_cjnative:/Users/s00915696/cangjie_sdk/stdx_prebuilt/cangjie-stdx-mac-aarch64-1.1.0.1/dynamic/stdx", splice-type = "prepend" }
+  SDKROOT = { value = "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk", splice-type = "absent" }
