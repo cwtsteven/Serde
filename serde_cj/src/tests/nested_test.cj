@@ -9,7 +9,7 @@ import serde_cj.runtime.*
 public class Inner {
     public var k: Int64 = 0
     public var label: String = ""
-    public init(k!: Int64, label!: String) {
+    public init(_serde!: SerdeTemp, k!: Int64, label!: String) {
         this.k = k; this.label = label
     }
 }
@@ -18,7 +18,7 @@ public class Inner {
 public class Outer {
     public var id: Int64 = 0
     public var inner: Inner = Inner(k: 0, label: "")
-    public init(id!: Int64, inner!: Inner) {
+    public init(_serde!: SerdeTemp, id!: Int64, inner!: Inner) {
         this.id = id; this.inner = inner
     }
 }
@@ -27,7 +27,7 @@ public class Outer {
 public class TwoLayers {
     public var top: Int64 = 0
     public var middle: Outer = Outer(id: 0, inner: Inner(k: 0, label: ""))
-    public init(top!: Int64, middle!: Outer) {
+    public init(_serde!: SerdeTemp, top!: Int64, middle!: Outer) {
         this.top = top; this.middle = middle
     }
 }

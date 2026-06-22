@@ -6,16 +6,13 @@ import std.collection.*
 // @Serde derives `Serializable<T>` (from stdx.serialization.serialization) for a
 // struct or class, by reading its var fields in declaration order and emitting:
 //
-//   public func serialize(): DataModel {
-//       return DataModelStruct().add(field<T1>("k1", k1))...
-//   }
-//   public static func deserialize(dm: DataModel): Self {
-//       let dms = match (dm) { case ds: DataModelStruct => ds; case _ => throw ... }
-//       return Self(k1: T1.deserialize(dms.get("k1")), k2: ...)
-//   }
+//   public init(_serde!: SerdeTemp, k1!: T1, k2!: T2, ...) { ... }
+//   public func serialize(): DataModel { ... }
+//   public static func deserialize(dm: DataModel): Self { ... }
 //
-// Requires the annotated type to provide a constructor `init(k1!: T1, k2!: T2, ...)`
-// taking the same fields as named args. Field declaration order = wire order.
+// When no matching serde constructor is already present, the macro injects the
+// `init(_serde!: SerdeTemp, ...)` taking stored fields as named args in
+// declaration order. `deserialize` passes `SerdeTemp()` first.
 public macro Serde(input: Tokens): Tokens {
     let decl = parseDecl(input)
 
@@ -169,12 +166,19 @@ func staticDispatchType(typeNode: TypeNode): Tokens {
     return result
 }
 
-func matchesFieldCtorSignature(params: ArrayList<FuncParam>, fields: ArrayList<FieldInfo>): Bool {
-    if (params.size != fields.size) {
+func isSerdeTempType(typeNode: TypeNode): Bool {
+    return "${typeNode.toTokens()}" == "SerdeTemp"
+}
+
+func matchesSerdeTempCtorSignature(params: ArrayList<FuncParam>, fields: ArrayList<FieldInfo>): Bool {
+    if (params.size != fields.size + 1) {
+        return false
+    }
+    if (!params[0].isNamed || params[0].identifier.value != "_serde" || !isSerdeTempType(params[0].paramType)) {
         return false
     }
     for (i in 0..fields.size) {
-        let param = params[i]
+        let param = params[i + 1]
         let field = fields[i]
         if (!param.isNamed) {
             return false
@@ -189,34 +193,45 @@ func matchesFieldCtorSignature(params: ArrayList<FuncParam>, fields: ArrayList<F
     return true
 }
 
-func validateConstructor(body: Body, typeRefTokens: Tokens, fields: ArrayList<FieldInfo>): Unit {
-    if (fields.isEmpty()) {
-        return
-    }
-
+func hasSerdeConstructor(body: Body, fields: ArrayList<FieldInfo>): Bool {
     for (decl in body.decls) {
         match (decl) {
             case pc: PrimaryCtorDecl =>
-                if (matchesFieldCtorSignature(pc.funcParams, fields)) {
-                    return
+                if (matchesSerdeTempCtorSignature(pc.funcParams, fields)) {
+                    return true
                 }
             case cons: FuncDecl where cons.identifier.value == "init" =>
-                if (matchesFieldCtorSignature(cons.funcParams, fields)) {
-                    return
+                if (matchesSerdeTempCtorSignature(cons.funcParams, fields)) {
+                    return true
                 }
             case _ => ()
         }
     }
+    return false
+}
 
-    var expectedParts = Array<String>(fields.size, repeat: "")
-    var idx = 0
-    for (field in fields) {
-        expectedParts[idx] = "${field.name}!: ${field.typeNode.toTokens()}"
-        idx++
+func ensureSerdeConstructor(body: Body, fields: ArrayList<FieldInfo>): Unit {
+    if (hasSerdeConstructor(body, fields)) {
+        return
     }
-    let expected = String.join(expectedParts, delimiter: ", ")
-    throw Exception(
-        "@Serde requires a constructor matching the serialized fields for `${typeRefTokens}`: init(${expected})"
+    body.decls.add(FuncDecl(generateSerdeConstructor(fields)))
+}
+
+func generateSerdeConstructor(fields: ArrayList<FieldInfo>): Tokens {
+    let params = quote(_serde!: SerdeTemp)
+    let assignments = Tokens()
+    for (f in fields) {
+        let paramName = f.nameToken
+        params.append(Token(COMMA, ","))
+        params.append(quote($(paramName)!: $(f.typeNode)))
+        assignments.append(quote(
+            this.$(paramName) = $(paramName)
+        ))
+    }
+    return quote(
+        public init($params) {
+            $assignments
+        }
     )
 }
 
@@ -229,7 +244,7 @@ func attachSerializable(
     body: Body
 ): Unit {
     let typeRefTokens = buildTypeRefTokens(typeName, genericParams)
-    validateConstructor(body, typeRefTokens, fields)
+    ensureSerdeConstructor(body, fields)
     addSerializableConstraintsIfNeeded(genericConstraints, genericParams)
     superTypes.add(buildSerializableSuperType(typeName, genericParams))
     body.decls.add(FuncDecl(generateSerialize(fields)))
@@ -461,14 +476,12 @@ func generateSerialize(fields: ArrayList<FieldInfo>): Tokens {
 }
 
 func generateDeserialize(typeRefTokens: Tokens, fields: ArrayList<FieldInfo>): Tokens {
-    let ctorArgs = Tokens()
+    let ctorArgs = quote(_serde: SerdeTemp())
     for (i in 0..fields.size) {
         let f = fields[i]
         let staticType = staticDispatchType(f.typeNode)
         let key = Token(STRING_LITERAL, f.name)
-        if (i > 0) {
-            ctorArgs.append(Token(COMMA, ","))
-        }
+        ctorArgs.append(Token(COMMA, ","))
         let namedArg = Token(IDENTIFIER, f.name)
         // Read the field via stdx `DataModelStruct.get` and decode it with a
         // concrete `Type.deserialize(...)` (resolved statically, so it avoids the

@@ -46,7 +46,7 @@ This repo is a `cjpm` workspace with two members:
 - A prebuilt `stdx` matching the compiler version (cjc `1.1.0` → stdx `1.1.0.1`).
   Fetch it with the official downloader and point the `bin-dependencies`
   `path-option` in `serde_cj/cjpm.toml` and `examples/cjpm.toml` at its
-  `.../static/stdx` directory.
+  `.../dynamic/stdx` directory (this repo uses dynamic stdx for serde differential tests).
 
 ## Environment
 
@@ -55,7 +55,7 @@ export CANGJIE_HOME=/usr/local/cangjie-sdk
 source "$CANGJIE_HOME/envsetup.sh"
 
 # Match these to your local stdx prebuilt + SDK:
-STDX=/Users/s00915696/cangjie_sdk/stdx_prebuilt/cangjie-stdx-mac-aarch64-1.1.0.1
+STDX=/path/to/stdx-1.1.0.1/darwin_aarch64_cjnative
 export DYLD_LIBRARY_PATH="$CANGJIE_HOME/runtime/lib/darwin_aarch64_cjnative:$CANGJIE_HOME/lib/darwin_aarch64_cjnative:$STDX/dynamic/stdx:${DYLD_LIBRARY_PATH:-}"
 export SDKROOT="$(xcrun --show-sdk-path)"
 ```

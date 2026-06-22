@@ -8,9 +8,9 @@
 [dependencies]
 
 # Prebuilt stdx must match the cjc version (cjc 1.1.0 -> stdx 1.1.0.1).
-# Replace the path below with your local `.../static/stdx`.
+# Replace the path below with your local `.../dynamic/stdx`.
 [target.aarch64-apple-darwin.bin-dependencies]
-  path-option = ["/Users/s00915696/cangjie_sdk/stdx_prebuilt/cangjie-stdx-mac-aarch64-1.1.0.1/static/stdx"]
+  path-option = ["/Users/s00915696/stdx-1.1.0.1/darwin_aarch64_cjnative/dynamic/stdx"]
 
 # Toggle macro-expansion debug output: `cjpm build --debugmacro`.
 [profile.customized-option]

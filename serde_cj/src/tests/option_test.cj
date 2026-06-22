@@ -9,7 +9,7 @@ import serde_cj.runtime.*
 public class WithOptString {
     public var id: Int64 = 0
     public var note: ?String = None
-    public init(id!: Int64, note!: ?String) {
+    public init(_serde!: SerdeTemp, id!: Int64, note!: ?String) {
         this.id = id; this.note = note
     }
 }
@@ -18,7 +18,7 @@ public class WithOptString {
 public class WithOptInner {
     public var k: Int64 = 0
     public var inner: ?WithOptString = None
-    public init(k!: Int64, inner!: ?WithOptString) {
+    public init(_serde!: SerdeTemp, k!: Int64, inner!: ?WithOptString) {
         this.k = k; this.inner = inner
     }
 }

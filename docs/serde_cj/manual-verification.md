@@ -11,7 +11,7 @@ This document covers local build and verification for the `serde_cj` workspace.
 | Target | `aarch64-apple-darwin` |
 | `CANGJIE_HOME` | `/usr/local/cangjie-sdk` |
 | macOS SDK | via `xcrun --show-sdk-path` |
-| stdx libs | `cangjie-stdx-mac-aarch64-1.1.0.1` (`.../static/stdx`, must match the cjc version) |
+| stdx libs | `stdx-1.1.0.1` (`.../dynamic/stdx`, must match the cjc version) |
 
 ## Environment
 
@@ -19,13 +19,13 @@ This document covers local build and verification for the `serde_cj` workspace.
 export CANGJIE_HOME=/usr/local/cangjie-sdk
 source "$CANGJIE_HOME/envsetup.sh"
 
-STDX=/Users/s00915696/cangjie_sdk/stdx_prebuilt/cangjie-stdx-mac-aarch64-1.1.0.1
+STDX=/path/to/stdx-1.1.0.1/darwin_aarch64_cjnative
 export DYLD_LIBRARY_PATH="$CANGJIE_HOME/runtime/lib/darwin_aarch64_cjnative:$CANGJIE_HOME/lib/darwin_aarch64_cjnative:$STDX/dynamic/stdx:${DYLD_LIBRARY_PATH:-}"
 export SDKROOT="$(xcrun --show-sdk-path)"
 ```
 
 Point the `bin-dependencies` `path-option` in both `serde_cj/cjpm.toml` and
-`examples/cjpm.toml` at your local `$STDX/static/stdx`.
+`examples/cjpm.toml` at your local `$STDX/dynamic/stdx`.
 
 ## Recommended Flow
 

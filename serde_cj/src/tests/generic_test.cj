@@ -7,7 +7,7 @@ import serde_cj.runtime.*
 public class Box<T> {
     public var value: T
 
-    public init(value!: T) {
+    public init(_serde!: SerdeTemp, value!: T) {
         this.value = value
     }
 }
@@ -17,7 +17,7 @@ public class Pair<T, U> {
     public var first: T
     public var second: U
 
-    public init(first!: T, second!: U) {
+    public init(_serde!: SerdeTemp, first!: T, second!: U) {
         this.first = first
         this.second = second
     }

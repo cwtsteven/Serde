@@ -8,7 +8,7 @@ public class TestPoint {
     public var x: Int64 = 0
     public var y: Int64 = 0
 
-    public init(x!: Int64, y!: Int64) {
+    public init(_serde!: SerdeTemp, x!: Int64, y!: Int64) {
         this.x = x
         this.y = y
     }
@@ -19,7 +19,7 @@ public struct TestSize {
     public var width: Int64 = 0
     public var height: Int64 = 0
 
-    public init(width!: Int64, height!: Int64) {
+    public init(_serde!: SerdeTemp, width!: Int64, height!: Int64) {
         this.width = width
         this.height = height
     }

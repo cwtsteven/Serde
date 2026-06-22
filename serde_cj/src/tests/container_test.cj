@@ -7,7 +7,7 @@ import std.collection.*
 @Serde
 public class IntArrayBox {
     public var values: Array<Int64> = []
-    public init(values!: Array<Int64>) {
+    public init(_serde!: SerdeTemp, values!: Array<Int64>) {
         this.values = values
     }
 }
@@ -16,7 +16,7 @@ public class IntArrayBox {
 public class Member {
     public var id: Int64 = 0
     public var name: String = ""
-    public init(id!: Int64, name!: String) {
+    public init(_serde!: SerdeTemp, id!: Int64, name!: String) {
         this.id = id
         this.name = name
     }
@@ -25,7 +25,7 @@ public class Member {
 @Serde
 public class MemberListBox {
     public var members: ArrayList<Member> = ArrayList<Member>()
-    public init(members!: ArrayList<Member>) {
+    public init(_serde!: SerdeTemp, members!: ArrayList<Member>) {
         this.members = members
     }
 }
@@ -33,7 +33,7 @@ public class MemberListBox {
 @Serde
 public class MemberMapBox {
     public var members: HashMap<String, Member> = HashMap<String, Member>()
-    public init(members!: HashMap<String, Member>) {
+    public init(_serde!: SerdeTemp, members!: HashMap<String, Member>) {
         this.members = members
     }
 }
@@ -41,7 +41,7 @@ public class MemberMapBox {
 @Serde
 public class IntKeyMemberMapBox {
     public var members: HashMap<Int64, Member> = HashMap<Int64, Member>()
-    public init(members!: HashMap<Int64, Member>) {
+    public init(_serde!: SerdeTemp, members!: HashMap<Int64, Member>) {
         this.members = members
     }
 }
@@ -49,7 +49,7 @@ public class IntKeyMemberMapBox {
 @Serde
 public class TagSetBox {
     public var tags: HashSet<String> = HashSet<String>()
-    public init(tags!: HashSet<String>) {
+    public init(_serde!: SerdeTemp, tags!: HashSet<String>) {
         this.tags = tags
     }
 }

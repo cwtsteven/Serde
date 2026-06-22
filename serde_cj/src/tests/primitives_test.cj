@@ -11,7 +11,7 @@ public class SignedInts {
     public var i16: Int16 = 0
     public var i32: Int32 = 0
     public var i64: Int64 = 0
-    public init(i8!: Int8, i16!: Int16, i32!: Int32, i64!: Int64) {
+    public init(_serde!: SerdeTemp, i8!: Int8, i16!: Int16, i32!: Int32, i64!: Int64) {
         this.i8 = i8; this.i16 = i16; this.i32 = i32; this.i64 = i64
     }
 }
@@ -22,7 +22,7 @@ public class UnsignedInts {
     public var u16: UInt16 = 0
     public var u32: UInt32 = 0
     public var u64: UInt64 = 0
-    public init(u8!: UInt8, u16!: UInt16, u32!: UInt32, u64!: UInt64) {
+    public init(_serde!: SerdeTemp, u8!: UInt8, u16!: UInt16, u32!: UInt32, u64!: UInt64) {
         this.u8 = u8; this.u16 = u16; this.u32 = u32; this.u64 = u64
     }
 }
@@ -31,7 +31,7 @@ public class UnsignedInts {
 public class Floats {
     public var f32: Float32 = 0.0
     public var f64: Float64 = 0.0
-    public init(f32!: Float32, f64!: Float64) {
+    public init(_serde!: SerdeTemp, f32!: Float32, f64!: Float64) {
         this.f32 = f32; this.f64 = f64
     }
 }
@@ -40,7 +40,7 @@ public class Floats {
 public class BoolStr {
     public var b: Bool = false
     public var s: String = ""
-    public init(b!: Bool, s!: String) {
+    public init(_serde!: SerdeTemp, b!: Bool, s!: String) {
         this.b = b; this.s = s
     }
 }
