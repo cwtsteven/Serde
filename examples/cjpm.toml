@@ -9,13 +9,7 @@
   serde_cj = { path = "../serde_cj" }
 
 # stdx is needed directly here too (main.cj imports stdx json/serialization).
-# Replace the path below with your local `.../dynamic/stdx`.
 [target.aarch64-apple-darwin.bin-dependencies]
-  path-option = ["/Users/s00915696/stdx-1.1.0.1/darwin_aarch64_cjnative/dynamic/stdx"]
+  path-option = ["${CANGJIE_STDX_PATH}"]
 [target.x86_64-unknown-linux-gnu.bin-dependencies]
-  path-option = ["$CANGJIE_STDX_PATH"]
-
-# Env applied by `cjpm run`. Replace with your local Cangjie + stdx paths.
-[profile.run.env]
-  DYLD_LIBRARY_PATH = { value = "/usr/local/cangjie-sdk/runtime/lib/darwin_aarch64_cjnative:/usr/local/cangjie-sdk/lib/darwin_aarch64_cjnative", splice-type = "prepend" }
-  SDKROOT = { value = "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk", splice-type = "absent" }
+  path-option = ["${CANGJIE_STDX_PATH}"]
